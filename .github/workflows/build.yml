@@ -99,6 +99,8 @@ jobs:
           cd drv
           sed -i 's/^CONFIG_PLATFORM_I386_PC *= *y/CONFIG_PLATFORM_I386_PC = n/' Makefile
           printf '\nEXTRA_CFLAGS += -DCONFIG_LITTLE_ENDIAN -Wno-error\n' >> Makefile
+          find . \( -name Makefile -o -name Kbuild \) -exec sed -i 's/-Wno-cast-function-type//g; s/-Werror[^ ]*//g' {} +
+          printf 'EXTRA_CFLAGS += -Wno-unknown-warning-option\n' >> Makefile
           make -C "$GITHUB_WORKSPACE/kernel" \
             O="$GITHUB_WORKSPACE/kernel/out" M="$PWD" \
             ARCH=arm64 CC=clang-11 \
