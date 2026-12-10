@@ -18,6 +18,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Restore kernel cache
+        id: kcache
+        uses: actions/cache/restore@v4
+        with:
+          path: kernel
+          key: kernel-${{ hashFiles('lancelot_config') }}-v1
+
       - name: Install build tools
         run: |
           sudo apt-get update
@@ -26,19 +33,21 @@ jobs:
             gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
 
       - name: Get Xiaomi kernel source
+        if: steps.kcache.outputs.cache-hit != 'true'
         run: |
           git clone --depth=1 -b "$KBRANCH" \
             https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git kernel
           touch kernel/.scmversion
-          grep -E '^(VERSION|PATCHLEVEL|SUBLEVEL) ' kernel/Makefile
 
       - name: Stub missing touchscreen firmware blob
+        if: steps.kcache.outputs.cache-hit != 'true'
         run: |
           d=kernel/drivers/input/touchscreen/mediatek/FT8719P/include/firmware
           mkdir -p "$d"
           echo "0x00," > "$d/fw_sample.i"
 
       - name: Prepare config and check version string
+        if: steps.kcache.outputs.cache-hit != 'true'
         run: |
           cd kernel
           mkdir -p out
@@ -65,6 +74,7 @@ jobs:
           fi
 
       - name: Build kernel + modules
+        if: steps.kcache.outputs.cache-hit != 'true'
         run: |
           cd kernel
           make ARCH=arm64 O=out CC=clang-11 \
@@ -74,8 +84,16 @@ jobs:
             -k -j"$(nproc)" modules 2>&1 | tee ../kernel-build.log
           ls -l out/Module.symvers
 
+      - name: Save kernel cache
+        if: steps.kcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: kernel
+          key: kernel-${{ hashFiles('lancelot_config') }}-v1
+
       - name: Build rtl8188eus driver
         run: |
+          rm -rf drv
           git clone --depth=1 -b "$DRV_BRANCH" \
             https://github.com/aircrack-ng/rtl8188eus.git drv
           cd drv
@@ -85,6 +103,7 @@ jobs:
             O="$GITHUB_WORKSPACE/kernel/out" M="$PWD" \
             ARCH=arm64 CC=clang-11 \
             CROSS_COMPILE=aarch64-linux-gnu- CLANG_TRIPLE=aarch64-linux-gnu- \
+            CONFIG_RTL8188EU=m \
             modules 2>&1 | tee ../driver-build.log
           ls -l 8188eu.ko
           strings 8188eu.ko | grep -E '^(vermagic|depends)='
@@ -99,4 +118,3 @@ jobs:
             drv/8188eu.ko
             kernel-build.log
             driver-build.log
-            kernel/out/.config
