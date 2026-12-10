@@ -101,12 +101,13 @@ jobs:
           printf '\nEXTRA_CFLAGS += -DCONFIG_LITTLE_ENDIAN -Wno-error\n' >> Makefile
           find . \( -name Makefile -o -name Kbuild \) -exec sed -i 's/-Wno-cast-function-type//g; s/-Werror[^ ]*//g' {} +
           printf 'EXTRA_CFLAGS += -Wno-unknown-warning-option\n' >> Makefile
+          printf 'EXTRA_CFLAGS += -DCONFIG_IOCTL_CFG80211 -DRTW_USE_CFG80211_STA_EVENT\n' >> Makefile
           make -C "$GITHUB_WORKSPACE/kernel" \
             O="$GITHUB_WORKSPACE/kernel/out" M="$PWD" \
             ARCH=arm64 CC=clang-11 \
             CROSS_COMPILE=aarch64-linux-gnu- CLANG_TRIPLE=aarch64-linux-gnu- \
             CONFIG_RTL8188EU=m \
-            modules 2>&1 | tee ../driver-build.log
+            -k modules 2>&1 | tee ../driver-build.log
           ls -l 8188eu.ko
           strings 8188eu.ko | grep -E '^(vermagic|depends)='
 
