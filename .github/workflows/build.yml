@@ -1,4 +1,4 @@
-name: Build 8188eu.ko for Redmi 9 (lancelot)
+name: Build 8188gu.ko for Redmi 9 (lancelot)
 
 on:
   workflow_dispatch:
@@ -15,7 +15,6 @@ jobs:
       # Must match `uname -r` / vermagic on the phone exactly
       WANT_REL: 4.14.186-perf-g3851971ffd50
       KBRANCH: merlin-r-oss
-      DRV_BRANCH: v5.3.9
     steps:
       - uses: actions/checkout@v4
 
@@ -31,6 +30,7 @@ jobs:
           git clone --depth=1 -b "$KBRANCH" \
             https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git kernel
           grep -E '^(VERSION|PATCHLEVEL|SUBLEVEL) ' kernel/Makefile
+          touch kernel/.scmversion
 
       - name: Prepare config and check version string
         run: |
@@ -70,29 +70,27 @@ jobs:
             -j"$(nproc)" modules 2>&1 | tee ../kernel-build.log
           ls -l out/Module.symvers
 
-      - name: Build rtl8188eus driver
+      - name: Build rtl8188gu driver
         run: |
-          git clone --depth=1 -b "$DRV_BRANCH" \
-            https://github.com/aircrack-ng/rtl8188eus.git drv
+          git clone --depth=1 https://github.com/lwfinger/rtl8188gu.git drv
           cd drv
-          sed -i 's/^CONFIG_PLATFORM_I386_PC *= *y/CONFIG_PLATFORM_I386_PC = n/' Makefile
           printf '\nEXTRA_CFLAGS += -DCONFIG_LITTLE_ENDIAN -Wno-error\n' >> Makefile
           make -C "$GITHUB_WORKSPACE/kernel" \
             O="$GITHUB_WORKSPACE/kernel/out" M="$PWD" \
             ARCH=arm64 CC=clang-11 \
             CROSS_COMPILE=aarch64-linux-gnu- CLANG_TRIPLE=aarch64-linux-gnu- \
             modules 2>&1 | tee ../driver-build.log
-          ls -l 8188eu.ko
-          strings 8188eu.ko | grep -E '^(vermagic|depends)='
+          ls -l *.ko
+          strings *.ko | grep -E '^(vermagic|depends)='
 
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: lancelot-8188eu
+          name: lancelot-8188gu
           if-no-files-found: ignore
           path: |
-            drv/8188eu.ko
+            drv/*.ko
             kernel-build.log
             driver-build.log
             kernel/out/.config
